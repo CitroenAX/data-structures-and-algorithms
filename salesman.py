@@ -12,16 +12,17 @@ def salesman(city_map: list) -> list:
     if city_count == 1:
         return [0, 0]
 
-    # Find a first possible tour using nearest neighbors.
     unvisited_cities = list(range(1, city_count))
     best_path = [0]
 
     while unvisited_cities:
         current_city = best_path[-1]
-        next_city = min(
-            unvisited_cities,
-            key=lambda city: city_map[current_city][city]
-        )
+        next_city = unvisited_cities[0]
+
+        for city in unvisited_cities:
+            if city_map[current_city][city] < city_map[current_city][next_city]:
+                next_city = city
+
         best_path.append(next_city)
         unvisited_cities.remove(next_city)
 
@@ -36,7 +37,6 @@ def salesman(city_map: list) -> list:
     visited[0] = True
 
     def lower_bound(current_city: int) -> float:
-        """Estimate the remaining cost of finishing this partial tour."""
         unvisited = []
         for city in range(1, city_count):
             if not visited[city]:
@@ -49,7 +49,6 @@ def salesman(city_map: list) -> list:
 
         for source in outgoing_sources:
             destinations = []
-
             if source == current_city:
                 for city in unvisited:
                     destinations.append(city)
@@ -68,7 +67,6 @@ def salesman(city_map: list) -> list:
                 outgoing_cost += lowest_destination_cost
 
         incoming_cost = 0
-
         for destination in unvisited:
             sources = []
             for city in outgoing_sources:
@@ -92,6 +90,7 @@ def salesman(city_map: list) -> list:
             edge_cost = city_map[source][0]
             if edge_cost < lowest_closing_cost:
                 lowest_closing_cost = edge_cost
+
         incoming_cost += lowest_closing_cost
 
         if outgoing_cost > incoming_cost:
