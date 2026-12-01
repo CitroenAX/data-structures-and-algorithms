@@ -2,105 +2,148 @@ def salesman(city_map: list) -> list:
     """Return the cheapest tour that starts and ends at city 0."""
     city_count = len(city_map)
 
-    if any(len(row) != city_count for row in city_map):
-        raise ValueError("city_map must be a square distance matrix")
+    # Validate that the matrix is square.
+    for row in city_map:
+        if len(row) != city_count:
+            raise ValueError("city_map must be a square distance matrix")
 
     if city_count == 0:
         return []
+
     if city_count == 1:
         return [0, 0]
 
-    # Start with a simple tour to obtain an initial upper bound.
-    unvisited_cities = list(range(1, city_count))
+    # Find a first possible tour using the nearest-neighbor method.
+    unvisited_cities = []
+    for city in range(1, city_count):
+        unvisited_cities.append(city)
+
     best_path = [0]
 
     while unvisited_cities:
         current_city = best_path[-1]
-        next_city = min(
-            unvisited_cities,
-            key=lambda city: city_map[current_city][city]
-        )
+        next_city = unvisited_cities[0]
+
+        for city in unvisited_cities:
+            if city_map[current_city][city] < city_map[current_city][next_city]:
+                next_city = city
+
         best_path.append(next_city)
         unvisited_cities.remove(next_city)
 
     best_path.append(0)
-    best_cost = sum(
-        city_map[best_path[index]][best_path[index + 1]]
-        for index in range(city_count)
-    )
+
+    best_cost = 0
+    for index in range(city_count):
+        best_cost += city_map[best_path[index]][best_path[index + 1]]
 
     path = [0]
     visited = [False] * city_count
     visited[0] = True
 
     def lower_bound(current_city: int) -> float:
-        """Estimate the remaining cost of completing the partial tour."""
-        unvisited = [
-            city for city in range(1, city_count)
-            if not visited[city]
-        ]
+        """Estimate the remaining cost of finishing this partial tour."""
+        unvisited = []
+        for city in range(1, city_count):
+            if not visited[city]:
+                unvisited.append(city)
 
-        # Outgoing edge estimate.
+        # Estimate outgoing edges.
         outgoing_cost = 0
-        outgoing_sources = [current_city] + unvisited
+
+        outgoing_sources = [current_city]
+        for city in unvisited:
+            outgoing_sources.append(city)
 
         for source in outgoing_sources:
+            destinations = []
+
             if source == current_city:
-                destinations = unvisited
+                for city in unvisited:
+                    destinations.append(city)
             else:
-                destinations = [
-                    city for city in outgoing_sources
-                    if city != source
-                ] + [0]
+                for city in outgoing_sources:
+                    if city != source:
+                        destinations.append(city)
+                destinations.append(0)
 
             if destinations:
-                outgoing_cost += min(
-                    city_map[source][destination]
-                    for destination in destinations
-                )
+                lowest_destination_cost = city_map[source][destinations[0]]
 
-        # Incoming edge estimate.
+                for destination in destinations:
+                    edge_cost = city_map[source][destination]
+                    if edge_cost < lowest_destination_cost:
+                        lowest_destination_cost = edge_cost
+
+                outgoing_cost += lowest_destination_cost
+
+        # Estimate incoming edges.
         incoming_cost = 0
 
         for destination in unvisited:
-            sources = [
-                city for city in outgoing_sources
-                if city != destination
-            ]
+            sources = []
+            for city in outgoing_sources:
+                if city != destination:
+                    sources.append(city)
+
             if sources:
-                incoming_cost += min(
-                    city_map[source][destination]
-                    for source in sources
-                )
+                lowest_source_cost = city_map[sources[0]][destination]
 
-        closing_sources = unvisited if unvisited else [current_city]
-        incoming_cost += min(
-            city_map[source][0]
-            for source in closing_sources
-        )
+                for source in sources:
+                    edge_cost = city_map[source][destination]
+                    if edge_cost < lowest_source_cost:
+                        lowest_source_cost = edge_cost
 
-        return max(outgoing_cost, incoming_cost)
+                incoming_cost += lowest_source_cost
 
-    def search(current_city: int, visited_count: int, cost_so_far: float) -> None:
+        closing_sources = unvisited
+        if not closing_sources:
+            closing_sources = [current_city]
+
+        lowest_closing_cost = city_map[closing_sources[0]][0]
+        for source in closing_sources:
+            edge_cost = city_map[source][0]
+            if edge_cost < lowest_closing_cost:
+                lowest_closing_cost = edge_cost
+
+        incoming_cost += lowest_closing_cost
+
+        if outgoing_cost > incoming_cost:
+            return outgoing_cost
+        return incoming_cost
+
+    def search(current_city: int, visited_count: int, cost_so_far: int) -> None:
         nonlocal best_cost, best_path
 
         if visited_count == city_count:
-            tour_cost = cost_so_far + city_map[current_city][0]
-            if tour_cost < best_cost:
-                best_cost = tour_cost
-                best_path = path + [0]
+            total_cost = cost_so_far + city_map[current_city][0]
+
+            if total_cost < best_cost:
+                best_cost = total_cost
+                best_path = []
+                for city in path:
+                    best_path.append(city)
+                best_path.append(0)
+
             return
 
-        if cost_so_far + lower_bound(current_city) >= best_cost:
+        estimated_cost = cost_so_far + lower_bound(current_city)
+        if estimated_cost >= best_cost:
             return
 
-        next_cities = [
-            city for city in range(1, city_count)
-            if not visited[city]
-        ]
-        next_cities.sort(
-            key=lambda city: city_map[current_city][city]
-        )
+        next_cities = []
+        for city in range(1, city_count):
+            if not visited[city]:
+                next_cities.append(city)
+
+        # Sort without a lambda function.
+        for first in range(len(next_cities)):
+            for second in range(first + 1, len(next_cities)):
+                first_city = next_cities[first]
+                second_city = next_cities[second]
+
+                if city_map[current_city][second_city] < city_map[current_city][first_city]:
+                    next_cities[first], next_cities[second] = next_cities[second], next_cities[first]
 
         for next_city in next_cities:
             visited[next_city] = True
