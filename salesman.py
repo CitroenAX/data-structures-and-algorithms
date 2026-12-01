@@ -1,18 +1,19 @@
+#Sources: https://www.geeksforgeeks.org/dsa/traveling-salesman-problem-tsp-in-python/ 
+
 def salesman(city_map: list) -> list:
-    """Return the cheapest tour that starts and ends at city 0."""
-    city_count = len(city_map)
+    cities = len(city_map)
 
     for row in city_map:
-        if len(row) != city_count:
+        if len(row) != cities:
             raise ValueError("city_map must be a square distance matrix")
 
-    if city_count == 0:
+    if cities == 0:
         return []
 
-    if city_count == 1:
+    if cities == 1:
         return [0, 0]
 
-    unvisited_cities = list(range(1, city_count))
+    unvisited_cities = list(range(1, cities))
     best_path = [0]
 
     while unvisited_cities:
@@ -29,16 +30,16 @@ def salesman(city_map: list) -> list:
     best_path.append(0)
     best_cost = sum(
         city_map[best_path[index]][best_path[index + 1]]
-        for index in range(city_count)
+        for index in range(cities)
     )
 
     path = [0]
-    visited = [False] * city_count
+    visited = [False] * cities
     visited[0] = True
 
     def lower_bound(current_city: int) -> float:
         unvisited = []
-        for city in range(1, city_count):
+        for city in range(1, cities):
             if not visited[city]:
                 unvisited.append(city)
 
@@ -100,7 +101,7 @@ def salesman(city_map: list) -> list:
     def search(current_city: int, visited_count: int, cost_so_far: int) -> None:
         nonlocal best_cost, best_path
 
-        if visited_count == city_count:
+        if visited_count == cities:
             total_cost = cost_so_far + city_map[current_city][0]
             if total_cost < best_cost:
                 best_cost = total_cost
@@ -115,7 +116,7 @@ def salesman(city_map: list) -> list:
             return
 
         next_cities = []
-        for city in range(1, city_count):
+        for city in range(1, cities):
             if not visited[city]:
                 next_cities.append(city)
 
