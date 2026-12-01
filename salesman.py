@@ -1,6 +1,7 @@
 def salesman(city_map: list) -> list:
-    """Return a minimum-cost tour starting and ending at city 0."""
+    """Return the cheapest tour that starts and ends at city 0."""
     city_count = len(city_map)
+
     if any(len(row) != city_count for row in city_map):
         raise ValueError("city_map must be a square distance matrix")
 
@@ -9,14 +10,19 @@ def salesman(city_map: list) -> list:
     if city_count == 1:
         return [0, 0]
 
-    # A nearest-neighbor tour gives branch-and-bound an early upper bound.
-    remaining = set(range(1, city_count))
+    # Start with a simple tour to obtain an initial upper bound.
+    unvisited_cities = list(range(1, city_count))
     best_path = [0]
-    while remaining:
-        current = best_path[-1]
-        next_city = min(remaining, key=lambda city: city_map[current][city])
+
+    while unvisited_cities:
+        current_city = best_path[-1]
+        next_city = min(
+            unvisited_cities,
+            key=lambda city: city_map[current_city][city]
+        )
         best_path.append(next_city)
-        remaining.remove(next_city)
+        unvisited_cities.remove(next_city)
+
     best_path.append(0)
     best_cost = sum(
         city_map[best_path[index]][best_path[index + 1]]
@@ -27,52 +33,106 @@ def salesman(city_map: list) -> list:
     visited = [False] * city_count
     visited[0] = True
 
-    def lower_bound(current: int, unvisited: list) -> float:
-        # Every completion needs one outgoing edge per source and one incoming
-        # edge per destination; the larger of these independent minima is a
-        # valid, inexpensive lower bound on its remaining cost.
-        outgoing = 0
-        for source in [current] + unvisited:
-            if source == current:
+    def lower_bound(current_city: int) -> float:
+        """Estimate the remaining cost of completing the partial tour."""
+        unvisited = [
+            city for city in range(1, city_count)
+            if not visited[city]
+        ]
+
+        # Outgoing edge estimate.
+        outgoing_cost = 0
+        outgoing_sources = [current_city] + unvisited
+
+        for source in outgoing_sources:
+            if source == current_city:
                 destinations = unvisited
             else:
-                destinations = [city for city in unvisited if city != source] + [0]
-            if not destinations:
-                return float("inf")
-            outgoing += min(city_map[source][destination] for destination in destinations)
+                destinations = [
+                    city for city in outgoing_sources
+                    if city != source
+                ] + [0]
 
-        incoming = 0
+            if destinations:
+                outgoing_cost += min(
+                    city_map[source][destination]
+                    for destination in destinations
+                )
+
+        # Incoming edge estimate.
+        incoming_cost = 0
+
         for destination in unvisited:
-            sources = [current] + [city for city in unvisited if city != destination]
-            if not sources:
-                return float("inf")
-            incoming += min(city_map[source][destination] for source in sources)
+            sources = [
+                city for city in outgoing_sources
+                if city != destination
+            ]
+            if sources:
+                incoming_cost += min(
+                    city_map[source][destination]
+                    for source in sources
+                )
 
-        closing_sources = unvisited if unvisited else [current]
-        incoming += min(city_map[source][0] for source in closing_sources)
-        return max(outgoing, incoming)
+        closing_sources = unvisited if unvisited else [current_city]
+        incoming_cost += min(
+            city_map[source][0]
+            for source in closing_sources
+        )
 
-    def search(current: int, cost: float, remaining_cities: int) -> None:
+        return max(outgoing_cost, incoming_cost)
+
+    def search(current_city: int, visited_count: int, cost_so_far: float) -> None:
         nonlocal best_cost, best_path
 
-        if remaining_cities == 0:
-            total_cost = cost + city_map[current][0]
-            if total_cost < best_cost:
-                best_cost = total_cost
+        if visited_count == city_count:
+            tour_cost = cost_so_far + city_map[current_city][0]
+            if tour_cost < best_cost:
+                best_cost = tour_cost
                 best_path = path + [0]
             return
 
-        unvisited = [city for city in range(1, city_count) if not visited[city]]
-        if cost + lower_bound(current, unvisited) >= best_cost:
+        if cost_so_far + lower_bound(current_city) >= best_cost:
             return
 
-        candidates = sorted(unvisited, key=lambda city: city_map[current][city])
-        for city in candidates:
-            visited[city] = True
-            path.append(city)
-            search(city, cost + city_map[current][city], remaining_cities - 1)
-            path.pop()
-            visited[city] = False
+        next_cities = [
+            city for city in range(1, city_count)
+            if not visited[city]
+        ]
+        next_cities.sort(
+            key=lambda city: city_map[current_city][city]
+        )
 
-    search(0, 0, city_count - 1)
+        for next_city in next_cities:
+            visited[next_city] = True
+            path.append(next_city)
+
+            search(
+                next_city,
+                visited_count + 1,
+                cost_so_far + city_map[current_city][next_city]
+            )
+
+            path.pop()
+            visited[next_city] = False
+
+    search(0, 1, 0)
     return best_path
+
+
+if __name__ == "__main__":
+    city_map = [
+        [0, 12, 19, 16, 29],
+        [12, 0, 27, 25, 5],
+        [19, 27, 0, 8, 4],
+        [16, 25, 8, 0, 14],
+        [29, 5, 4, 14, 0]
+    ]
+
+    path = salesman(city_map)
+
+    cost = 0
+    for index in range(len(city_map)):
+        cost += city_map[path[index]][path[index + 1]]
+
+    print(path)
+    print(cost)
